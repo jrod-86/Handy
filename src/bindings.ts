@@ -399,6 +399,18 @@ async changeVadEnabledSetting(enabled: boolean) : Promise<Result<null, string>> 
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Switches the noise-robust VAD profile and rebuilds the capture detector
+ * so the next recording uses it. Rolls the setting back if the rebuild fails.
+ */
+async changeNoiseRobustVadSetting(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_noise_robust_vad_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async changeLongFormChunkingSetting(enabled: boolean) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("change_long_form_chunking_setting", { enabled }) };
@@ -1150,6 +1162,12 @@ chinese_script?: ChineseScript; transcribe_accelerator?: TranscribeAcceleratorSe
  * never from the process-local device registry index.
  */
 transcribe_gpu_device?: string | null; extra_recording_buffer_ms?: number; vad_enabled?: boolean; 
+/**
+ * Fork (Oboard tuning): a stricter Silero threshold (0.5 vs 0.3) and a
+ * longer speech onset (250 ms vs 60 ms) so background noise is less
+ * often taken for speech.
+ */
+noise_robust_vad?: boolean; 
 /**
  * Experimental detector implementation. Silero remains the stable default.
  */

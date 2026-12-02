@@ -1416,6 +1416,36 @@ pub fn change_vad_enabled_setting(app: AppHandle, enabled: bool) -> Result<(), S
     Ok(())
 }
 
+/// Switches the noise-robust VAD profile and rebuilds the capture detector
+/// so the next recording uses it. Rolls the setting back if the rebuild fails.
+#[tauri::command]
+#[specta::specta]
+pub async fn change_noise_robust_vad_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let previous = settings::get_settings(&app);
+    if previous.noise_robust_vad == enabled {
+        return Ok(());
+    }
+    let backend = previous.vad_backend;
+    let mut updated = previous.clone();
+    updated.noise_robust_vad = enabled;
+    settings::write_settings(&app, updated);
+
+    let manager = app
+        .state::<std::sync::Arc<crate::managers::audio::AudioRecordingManager>>()
+        .inner()
+        .clone();
+    let result = tokio::task::spawn_blocking(move || manager.update_vad_backend(backend))
+        .await
+        .map_err(|e| format!("audio task join failed: {e}"))
+        .and_then(|r| r.map_err(|e| format!("Failed to update VAD: {e}")));
+    if result.is_err() {
+        let mut current = settings::get_settings(&app);
+        current.noise_robust_vad = !enabled;
+        settings::write_settings(&app, current);
+    }
+    result
+}
+
 #[tauri::command]
 #[specta::specta]
 pub fn change_long_form_chunking_setting(app: AppHandle, enabled: bool) -> Result<(), String> {

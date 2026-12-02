@@ -1,8 +1,8 @@
 use crate::audio_toolkit::{
     audio::{AudioFrameCallback, LevelCallback},
     vad::{
-        frames_for_duration_ms, EarshotVad, SmoothedVad, VAD_OFFLINE_HANGOVER_MS, VAD_ONSET_MS,
-        VAD_PREFILL_MS, VAD_STREAMING_HANGOVER_MS,
+        frames_for_duration_ms, EarshotVad, SmoothedVad, VAD_NOISE_ROBUST_ONSET_MS,
+        VAD_OFFLINE_HANGOVER_MS, VAD_ONSET_MS, VAD_PREFILL_MS, VAD_STREAMING_HANGOVER_MS,
     },
     CaptureSink, CaptureVad, SileroVad, SpeechScorer, VadPolicy, VoiceActivityDetector,
 };
@@ -20,6 +20,8 @@ use tauri::{Emitter, Manager};
 
 const STREAM_IDLE_TIMEOUT: Duration = Duration::from_secs(30);
 const SILERO_VAD_THRESHOLD: f32 = 0.3;
+/// Silero threshold for the noise-robust profile (Oboard's tuning).
+const SILERO_NOISE_ROBUST_THRESHOLD: f32 = 0.5;
 const EARSHOT_VAD_THRESHOLD: f32 = 0.5;
 
 fn set_mute(mute: bool) {
@@ -337,8 +339,13 @@ pub fn create_detector(
                     tauri::path::BaseDirectory::Resource,
                 )
                 .map_err(|e| anyhow::anyhow!("Failed to resolve VAD path: {e}"))?;
+            let threshold = if get_settings(app_handle).noise_robust_vad {
+                SILERO_NOISE_ROBUST_THRESHOLD
+            } else {
+                SILERO_VAD_THRESHOLD
+            };
             Box::new(
-                SileroVad::new(vad_path, SILERO_VAD_THRESHOLD)
+                SileroVad::new(vad_path, threshold)
                     .map_err(|e| anyhow::anyhow!("Failed to create SileroVad: {e}"))?,
             )
         }
@@ -362,11 +369,16 @@ pub fn create_smoothed_detector(
     // time-based capture profile to each detector's frame size so selecting a
     // backend does not shorten pre-roll, onset, or post-speech audio.
     let frame_samples = detector.frame_samples();
+    let onset_ms = if get_settings(app_handle).noise_robust_vad {
+        VAD_NOISE_ROBUST_ONSET_MS
+    } else {
+        VAD_ONSET_MS
+    };
     Ok(SmoothedVad::new(
         detector,
         frames_for_duration_ms(VAD_PREFILL_MS, frame_samples),
         frames_for_duration_ms(VAD_OFFLINE_HANGOVER_MS, frame_samples),
-        frames_for_duration_ms(VAD_ONSET_MS, frame_samples),
+        frames_for_duration_ms(onset_ms, frame_samples),
     ))
 }
 

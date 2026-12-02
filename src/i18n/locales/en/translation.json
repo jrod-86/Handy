@@ -594,6 +594,10 @@
         "title": "Voice Activity Detection",
         "description": "Filter silence from recordings. Streaming-capable models use a longer VAD tail; disabling VAD records raw audio."
       },
+      "noiseRobustVad": {
+        "title": "Noise-Robust Speech Detection",
+        "description": "Stricter speech detection for noisy places (tuned in Oboard): background noise is less often kept as speech. Turn off if the start of quiet speech gets cut."
+      },
       "longFormChunking": {
         "title": "Long Audio Chunking",
         "description": "Splits long recordings at pauses before transcribing, which typically improves transcription performance. Transcribed files and long re-transcriptions are always split."

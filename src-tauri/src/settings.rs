@@ -553,6 +553,11 @@ pub struct AppSettings {
     pub extra_recording_buffer_ms: u64,
     #[serde(default = "default_vad_enabled")]
     pub vad_enabled: bool,
+    /// Fork (Oboard tuning): a stricter Silero threshold (0.5 vs 0.3) and a
+    /// longer speech onset (250 ms vs 60 ms) so background noise is less
+    /// often taken for speech.
+    #[serde(default = "default_noise_robust_vad")]
+    pub noise_robust_vad: bool,
     /// Experimental detector implementation. Silero remains the stable default.
     #[serde(default)]
     pub vad_backend: VadBackend,
@@ -636,6 +641,10 @@ fn default_overlay_style() -> OverlayStyle {
 }
 
 fn default_vad_enabled() -> bool {
+    true
+}
+
+fn default_noise_robust_vad() -> bool {
     true
 }
 
@@ -1071,6 +1080,7 @@ pub fn get_default_settings() -> AppSettings {
         transcribe_gpu_device: default_transcribe_gpu_device(),
         extra_recording_buffer_ms: 0,
         vad_enabled: default_vad_enabled(),
+        noise_robust_vad: default_noise_robust_vad(),
         vad_backend: VadBackend::default(),
         long_form_chunking: default_long_form_chunking(),
         language_detection: LanguageDetectionMode::default(),
