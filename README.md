@@ -1,5 +1,18 @@
 # Handy
 
+> **This is a personal fork of [cjpais/Handy](https://github.com/cjpais/Handy)** ("Dictate"). It tracks upstream and adds:
+>
+> - **Type live into app** — with a streaming model, settled words are typed straight into the focused text box as you speak (Unicode SendInput, never while Ctrl/Shift/Alt/Win is held); only the tail is corrected at the end, and each take ends as a sentence with a trailing space. Settings › Advanced › Output.
+> - **Noise-robust speech detection** — Silero VAD threshold 0.5 and 250 ms onset, tuned for noisy rooms in the author's Oboard keyboard. Settings › Advanced › Transcription (on by default).
+> - **Reduce background noise** — optional GTCRN cleaner (ONNX Runtime) blended 60% cleaned / 40% original, as in Oboard. Off by default; the model only loads when enabled.
+> - **Appearance** — light/dark/system plus 20 theme colours and a custom picker, applied to the app and the dictation box. Settings › General › Appearance.
+> - **Dictation box** — drag it anywhere on any monitor (position remembered, never takes focus), stays visible for 5–60 s after use or always, and five indicator animations.
+> - **Hardware Acceleration** (Auto / each GPU / CPU) moved out of Experimental into Settings › Advanced › Transcription.
+>
+> Builds are made locally with `bun run tauri build --bundles nsis` with code signing and updater artifacts turned off (they need upstream's keys), so update checks should stay off in this fork's settings.
+>
+> Third-party: `src-tauri/resources/models/gtcrn_simple.onnx` is the GTCRN speech-enhancement model by Rong Xiaobin (MIT, see `LICENSE-MIT-GTCRN`), as packaged by sherpa-onnx.
+
 [![Discord](https://img.shields.io/badge/Discord-%235865F2.svg?style=for-the-badge&logo=discord&logoColor=white)](https://discord.com/invite/WVBeWsNXK4)
 
 **A free, open source, and extensible speech-to-text application that works completely offline.**
