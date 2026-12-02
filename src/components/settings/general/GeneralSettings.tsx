@@ -16,6 +16,7 @@ import { PreferredLanguages } from "../PreferredLanguages";
 import { ChineseScriptSetting } from "../ChineseScript";
 import { isChinese } from "@/lib/utils/languageSuggestions";
 import { AccentColorSelector } from "../AccentColorSelector";
+import { ThemeSelector } from "../ThemeSelector";
 import { DictationBoxSettings } from "../DictationBoxSettings";
 
 export const GeneralSettings: React.FC = () => {
@@ -35,6 +36,7 @@ export const GeneralSettings: React.FC = () => {
         {!isLinux && <ShortcutInput shortcutId="cancel" grouped={true} />}
       </SettingsGroup>
       <SettingsGroup title={t("dictationBox.groupTitle")}>
+        <ThemeSelector descriptionMode="tooltip" grouped={true} />
         <AccentColorSelector descriptionMode="tooltip" grouped={true} />
         <DictationBoxSettings />
       </SettingsGroup>

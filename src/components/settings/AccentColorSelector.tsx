@@ -35,7 +35,7 @@ export const AccentColorSelector: React.FC<AccentColorSelectorProps> =
         descriptionMode={descriptionMode}
         grouped={grouped}
       >
-        <div className="flex items-center gap-1.5">
+        <div className="grid grid-cols-11 gap-1.5">
           {ACCENT_PRESETS.map((preset) => {
             const selected = preset.color === current;
             return (
