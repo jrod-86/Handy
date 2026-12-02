@@ -6,6 +6,8 @@ import { installCompatShims } from "./lib/compat";
 import {
   applyTheme,
   getStoredTheme,
+  applyAccent,
+  getStoredAccent,
   syncThemeFromSettings,
 } from "./lib/utils/theme";
 
@@ -17,6 +19,7 @@ document.documentElement.dataset.platform = platform();
 // Apply the last-known theme synchronously before render to avoid a flash of
 // the wrong palette, then reconcile with the persisted setting once it loads.
 applyTheme(getStoredTheme());
+applyAccent(getStoredAccent());
 syncThemeFromSettings();
 
 // Initialize i18n

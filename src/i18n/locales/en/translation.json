@@ -978,6 +978,20 @@
     "title": "Application Language",
     "description": "Change the language of the Handy interface"
   },
+  "accentColor": {
+    "title": "Theme Colour",
+    "description": "The colour used across the app and the dictation box",
+    "custom": "Custom colour",
+    "presets": {
+      "pink": "Pink (original)",
+      "blue": "Blue",
+      "teal": "Teal",
+      "green": "Green",
+      "purple": "Purple",
+      "orange": "Orange",
+      "red": "Red"
+    }
+  },
   "theme": {
     "title": "Application Theme",
     "description": "Choose whether Handy follows your system theme or stays light or dark",

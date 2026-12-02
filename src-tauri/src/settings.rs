@@ -505,6 +505,9 @@ pub struct AppSettings {
     pub app_language: String,
     #[serde(default = "default_theme")]
     pub theme: Theme,
+    /// Fork: accent colour (#rrggbb) replacing the brand pink; `None` keeps it.
+    #[serde(default)]
+    pub accent_color: Option<String>,
     #[serde(default)]
     pub experimental_enabled: bool,
     #[serde(default)]
@@ -1072,6 +1075,7 @@ pub fn get_default_settings() -> AppSettings {
         append_trailing_space: false,
         app_language: default_app_language(),
         theme: default_theme(),
+        accent_color: None,
         experimental_enabled: false,
         lazy_stream_close: false,
         airpods_mode: false,

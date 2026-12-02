@@ -642,6 +642,29 @@ pub fn change_sound_theme_setting(app: AppHandle, theme: String) -> Result<(), S
     Ok(())
 }
 
+/// Whether `color` is a `#rrggbb` hex colour.
+pub(crate) fn is_hex_color(color: &str) -> bool {
+    color.len() == 7 && color.starts_with('#') && color[1..].chars().all(|c| c.is_ascii_hexdigit())
+}
+
+/// Fork: sets the accent colour (`None` restores the original pink) and
+/// tells every window, including the recording overlay, to repaint.
+#[tauri::command]
+#[specta::specta]
+pub fn change_accent_color_setting(app: AppHandle, color: Option<String>) -> Result<(), String> {
+    let color = color.map(|c| c.trim().to_ascii_lowercase());
+    if let Some(c) = &color {
+        if !is_hex_color(c) {
+            return Err(format!("Invalid colour '{c}'"));
+        }
+    }
+    let mut settings = settings::get_settings(&app);
+    settings.accent_color = color.clone();
+    settings::write_settings(&app, settings);
+    let _ = app.emit("accent-changed", color);
+    Ok(())
+}
+
 #[tauri::command]
 #[specta::specta]
 pub fn change_theme_setting(app: AppHandle, theme: String) -> Result<(), String> {

@@ -5,6 +5,8 @@ import RecordingOverlay from "./RecordingOverlay";
 import {
   applyTheme,
   getStoredTheme,
+  applyAccent,
+  getStoredAccent,
   syncThemeFromSettings,
 } from "@/lib/utils/theme";
 import type { Theme } from "@/bindings";
@@ -15,8 +17,10 @@ import "@/i18n";
 // localStorage) to avoid a flash, reconcile with the persisted setting in case
 // the overlay booted first, then follow live changes.
 applyTheme(getStoredTheme());
+applyAccent(getStoredAccent());
 syncThemeFromSettings();
 listen<Theme>("theme-changed", (event) => applyTheme(event.payload));
+listen<string | null>("accent-changed", (event) => applyAccent(event.payload));
 
 // The overlay floats over other apps, so a stray right-click must not open the
 // webview's default menu (Reload, Save as, Print, ...). Kept in dev for Inspect.
