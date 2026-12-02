@@ -1,6 +1,7 @@
 pub mod audio;
 pub mod chunking;
 pub mod constants;
+pub mod denoise;
 pub(crate) mod cpu_engine;
 pub mod lang_id;
 pub mod text;

@@ -558,6 +558,10 @@ pub struct AppSettings {
     /// often taken for speech.
     #[serde(default = "default_noise_robust_vad")]
     pub noise_robust_vad: bool,
+    /// Fork (Oboard): run GTCRN on a finished recording and transcribe a
+    /// 60/40 blend of the cleaned and original audio.
+    #[serde(default)]
+    pub reduce_background_noise: bool,
     /// Experimental detector implementation. Silero remains the stable default.
     #[serde(default)]
     pub vad_backend: VadBackend,
@@ -1081,6 +1085,7 @@ pub fn get_default_settings() -> AppSettings {
         extra_recording_buffer_ms: 0,
         vad_enabled: default_vad_enabled(),
         noise_robust_vad: default_noise_robust_vad(),
+        reduce_background_noise: false,
         vad_backend: VadBackend::default(),
         long_form_chunking: default_long_form_chunking(),
         language_detection: LanguageDetectionMode::default(),

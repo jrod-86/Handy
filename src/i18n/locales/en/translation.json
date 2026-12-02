@@ -598,6 +598,10 @@
         "title": "Noise-Robust Speech Detection",
         "description": "Stricter speech detection for noisy places (tuned in Oboard): background noise is less often kept as speech. Turn off if the start of quiet speech gets cut."
       },
+      "reduceBackgroundNoise": {
+        "title": "Reduce Background Noise",
+        "description": "Cleans each recording with a small noise remover (GTCRN) before transcribing, blending 60% cleaned with 40% original as tuned in Oboard. Live text is a preview; the final text uses the cleaned audio."
+      },
       "longFormChunking": {
         "title": "Long Audio Chunking",
         "description": "Splits long recordings at pauses before transcribing, which typically improves transcription performance. Transcribed files and long re-transcriptions are always split."
