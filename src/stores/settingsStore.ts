@@ -197,6 +197,8 @@ const settingUpdaters: {
   overlay_style: (value) => commands.changeOverlayStyleSetting(value as string),
   vad_enabled: (value) => commands.changeVadEnabledSetting(value as boolean),
   live_typing: (value) => commands.changeLiveTypingSetting(value as boolean),
+  reduce_background_noise: (value) =>
+    commands.changeReduceBackgroundNoiseSetting(value as boolean),
   noise_robust_vad: async (value) => {
     const result = await commands.changeNoiseRobustVadSetting(value as boolean);
     if (result.status === "error") {

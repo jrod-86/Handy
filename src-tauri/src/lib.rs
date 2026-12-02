@@ -746,6 +746,7 @@ pub fn run(cli_args: CliArgs) {
             shortcut::change_vad_enabled_setting,
             shortcut::change_noise_robust_vad_setting,
             shortcut::change_live_typing_setting,
+            shortcut::change_reduce_background_noise_setting,
             shortcut::change_long_form_chunking_setting,
             shortcut::change_vad_backend_setting,
             shortcut::change_filler_word_removal_enabled_setting,

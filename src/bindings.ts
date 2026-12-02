@@ -459,6 +459,14 @@ async changeNoiseRobustVadSetting(enabled: boolean) : Promise<Result<null, strin
     else return { status: "error", error: e  as any };
 }
 },
+async changeReduceBackgroundNoiseSetting(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_reduce_background_noise_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async changeLiveTypingSetting(enabled: boolean) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("change_live_typing_setting", { enabled }) };
@@ -1091,10 +1099,8 @@ async updateRecordingRetentionPeriod(period: string) : Promise<Result<null, stri
 }
 },
 /**
- * Checks if the Mac is a laptop by detecting battery presence
- * 
- * This uses pmset to check for battery information.
- * Returns true if a battery is detected (laptop), false otherwise (desktop)
+ * Stub implementation for non-macOS platforms
+ * Always returns false since laptop detection is macOS-specific
  */
 async isLaptop() : Promise<Result<boolean, string>> {
     try {
@@ -1230,6 +1236,11 @@ noise_robust_vad?: boolean;
  * pasting at the end.
  */
 live_typing?: boolean; 
+/**
+ * Fork (Oboard): run GTCRN on a finished recording and transcribe a
+ * 60/40 blend of the cleaned and original audio.
+ */
+reduce_background_noise?: boolean; 
 /**
  * Experimental detector implementation. Silero remains the stable default.
  */

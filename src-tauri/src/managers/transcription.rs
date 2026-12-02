@@ -1,4 +1,5 @@
 use crate::audio_toolkit::chunking;
+use crate::audio_toolkit::denoise::{blend, GtcrnDenoiser, CLEAN_SHARE};
 use crate::audio_toolkit::{
     apply_custom_words, detect_output_language, normalize_transcription_output,
     remove_filler_words, OutputLanguageEvidence,
@@ -987,6 +988,13 @@ impl TranscriptionManager {
     pub fn transcribe_recording(&self, samples: Vec<f32>) -> Result<Transcription> {
         let started = Instant::now();
         let live = self.finalize_live(samples.len())?;
+        // Fork: with noise reduction on, the live text was only a preview;
+        // the final text comes from a batch run of the cleaned audio.
+        if get_settings(&self.app_handle).reduce_background_noise {
+            if let Some(cleaned) = reduce_background_noise(&self.app_handle, &samples) {
+                return self.complete(started, cleaned, None);
+            }
+        }
         self.complete(started, samples, live)
     }
 
@@ -1932,6 +1940,51 @@ pub struct GpuDeviceOption {
     pub id: String,
     pub name: String,
     pub total_vram_mb: usize,
+}
+
+/// The GTCRN denoiser, loaded on first use and kept for the app's lifetime.
+static DENOISER: Mutex<Option<GtcrnDenoiser>> = Mutex::new(None);
+
+/// `samples` with background noise reduced (60% cleaned, 40% original),
+/// or `None` if the denoiser can't be loaded or fails, so the caller
+/// transcribes the original audio as before.
+fn reduce_background_noise(app: &AppHandle, samples: &[f32]) -> Option<Vec<f32>> {
+    let started = Instant::now();
+    let mut slot = DENOISER.lock().unwrap_or_else(|e| e.into_inner());
+    if slot.is_none() {
+        let path = match app.path().resolve(
+            "resources/models/gtcrn_simple.onnx",
+            tauri::path::BaseDirectory::Resource,
+        ) {
+            Ok(path) => path,
+            Err(e) => {
+                warn!("Noise reduction unavailable: {e}");
+                return None;
+            }
+        };
+        match GtcrnDenoiser::new(&path) {
+            Ok(d) => *slot = Some(d),
+            Err(e) => {
+                warn!("Noise reduction unavailable: {e:#}");
+                return None;
+            }
+        }
+    }
+    let denoiser = slot.as_mut()?;
+    match denoiser.denoise(samples) {
+        Ok(cleaned) => {
+            debug!(
+                "Reduced background noise in {} samples in {:?}",
+                samples.len(),
+                started.elapsed()
+            );
+            Some(blend(samples, &cleaned, CLEAN_SHARE))
+        }
+        Err(e) => {
+            warn!("Noise reduction failed, using the original audio: {e:#}");
+            None
+        }
+    }
 }
 
 fn transcribe_gpu_disabled_for_host() -> bool {
