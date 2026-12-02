@@ -705,6 +705,11 @@ pub fn run(cli_args: CliArgs) {
             shortcut::change_overlay_position_setting,
             shortcut::change_overlay_style_setting,
             shortcut::change_accent_color_setting,
+            shortcut::change_overlay_animation_setting,
+            shortcut::change_overlay_linger_setting,
+            shortcut::change_overlay_keep_visible_setting,
+            shortcut::reset_overlay_position,
+            shortcut::start_overlay_drag,
             shortcut::change_debug_mode_setting,
             shortcut::change_word_correction_threshold_setting,
             shortcut::change_extra_recording_buffer_setting,
@@ -1190,6 +1195,9 @@ pub fn run(cli_args: CliArgs) {
                     }
                     // No tray: keep the dock icon visible so the user can reopen
                 }
+            }
+            tauri::WindowEvent::Moved(position) if window.label() == "recording_overlay" => {
+                overlay::on_overlay_moved(window.app_handle(), position.x, position.y);
             }
             tauri::WindowEvent::ThemeChanged(theme) => {
                 log::info!("Theme changed to: {:?}", theme);

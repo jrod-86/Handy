@@ -508,6 +508,19 @@ pub struct AppSettings {
     /// Fork: accent colour (#rrggbb) replacing the brand pink; `None` keeps it.
     #[serde(default)]
     pub accent_color: Option<String>,
+    /// Fork: the dictation box's indicator: bars, wave, pulse, ripple or glow.
+    #[serde(default = "default_overlay_animation")]
+    pub overlay_animation: String,
+    /// Fork: where the user dragged the dictation box (top-left, physical
+    /// screen pixels); `None` uses the Top/Bottom placement.
+    #[serde(default)]
+    pub overlay_custom_position: Option<(i32, i32)>,
+    /// Fork: seconds the box stays after dictation before hiding.
+    #[serde(default = "default_overlay_linger_secs")]
+    pub overlay_linger_secs: u32,
+    /// Fork: never auto-hide the box once shown.
+    #[serde(default)]
+    pub overlay_keep_visible: bool,
     #[serde(default)]
     pub experimental_enabled: bool,
     #[serde(default)]
@@ -658,6 +671,14 @@ fn default_noise_robust_vad() -> bool {
 
 fn default_live_typing() -> bool {
     true
+}
+
+fn default_overlay_animation() -> String {
+    "bars".to_string()
+}
+
+fn default_overlay_linger_secs() -> u32 {
+    15
 }
 
 fn default_long_form_chunking() -> bool {
@@ -1076,6 +1097,10 @@ pub fn get_default_settings() -> AppSettings {
         app_language: default_app_language(),
         theme: default_theme(),
         accent_color: None,
+        overlay_animation: default_overlay_animation(),
+        overlay_custom_position: None,
+        overlay_linger_secs: default_overlay_linger_secs(),
+        overlay_keep_visible: false,
         experimental_enabled: false,
         lazy_stream_close: false,
         airpods_mode: false,

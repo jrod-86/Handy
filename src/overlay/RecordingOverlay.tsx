@@ -22,7 +22,9 @@ type OverlayState =
   | "transcribing"
   | "processing"
   | "notice"
-  | "live_notice";
+  | "live_notice"
+  // Fork: dictation finished; the box lingers before hiding.
+  | "idle";
 
 const isNoticeState = (state: OverlayState) =>
   state === "notice" || state === "live_notice";
@@ -46,6 +48,8 @@ const NOTICE_PILL_CHROME = 49;
 const RecordingOverlay: React.FC = () => {
   const { t } = useTranslation();
   const [isVisible, setIsVisible] = useState(false);
+  // Fork: indicator style (bars, wave, pulse, ripple, glow).
+  const [animation, setAnimation] = useState("bars");
   const [state, setState] = useState<OverlayState>("recording");
   // `Stream::play()` returning does not mean hardware callbacks are flowing.
   // Stay visually in an arming state until the backend processes the first
@@ -122,6 +126,7 @@ const RecordingOverlay: React.FC = () => {
             setPosition(
               settings.data.overlay_position === "top" ? "top" : "bottom",
             );
+            setAnimation(settings.data.overlay_animation ?? "bars");
           }
         } catch {
           // Keep the previous/default placement if settings can't be read.
@@ -148,6 +153,18 @@ const RecordingOverlay: React.FC = () => {
           setStreamText({ committed: "", tentative: "" });
         }, OVERLAY_FADE_MS);
       });
+
+      const unlistenIdle = await listen("overlay-idle", () => {
+        setCaptureReady(false);
+        setNotice(null);
+        setLevels(Array(WAVE_BARS).fill(0));
+        setState("idle");
+        setIsVisible(true);
+      });
+      const unlistenAnimation = await listen<string>(
+        "overlay-animation-changed",
+        (event) => setAnimation(event.payload),
+      );
 
       const unlistenReady = await listen("recording-ready", () => {
         setElapsed(0);
@@ -207,6 +224,8 @@ const RecordingOverlay: React.FC = () => {
         unlistenNotice();
         unlistenShow();
         unlistenHide();
+        unlistenIdle();
+        unlistenAnimation();
         unlistenReady();
         unlistenLevel();
         unlistenStream();
@@ -293,6 +312,56 @@ const RecordingOverlay: React.FC = () => {
     </div>
   );
 
+  // Fork: the other indicator styles, all in the theme colour.
+  const level = levels.length
+    ? Math.min(1, levels.reduce((a, b) => a + b, 0) / levels.length)
+    : 0;
+  const lift = Math.pow(level, 0.6);
+  const wavePath = levels
+    .map((v, i) => {
+      const x = (i / Math.max(1, levels.length - 1)) * 60;
+      const y = 10 - Math.min(9, Math.pow(v, 0.7) * 9) * (i % 2 ? -1 : 1);
+      return `${i === 0 ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(1)}`;
+    })
+    .join(" ");
+  const ready = captureReady ? "ready" : "arming";
+  const indicator =
+    animation === "wave" ? (
+      <svg className={`sanim swaveline ${ready}`} viewBox="0 0 60 20">
+        <path d={wavePath} />
+      </svg>
+    ) : animation === "pulse" ? (
+      <div className={`sanim spulse ${ready}`}>
+        <i style={{ transform: `scale(${0.6 + lift * 0.9})` }} />
+      </div>
+    ) : animation === "ripple" ? (
+      <div className={`sanim sripple ${ready}`}>
+        <i />
+        <i />
+        <i style={{ transform: `scale(${0.5 + lift * 0.6})` }} />
+      </div>
+    ) : animation === "glow" ? (
+      <div className={`sanim sglow ${ready}`}>
+        <i
+          style={{
+            width: `${30 + lift * 70}%`,
+            opacity: 0.45 + lift * 0.55,
+          }}
+        />
+      </div>
+    ) : (
+      waveform
+    );
+
+  // Fork: press and drag the box anywhere. The drag is native and the
+  // window never takes focus, so typing goes on in the app underneath.
+  const onCardMouseDown = (e: React.MouseEvent) => {
+    if (e.button !== 0) return;
+    if ((e.target as HTMLElement).closest("button")) return;
+    e.preventDefault();
+    commands.startOverlayDrag().catch(() => {});
+  };
+
   const cancelBtn = (
     <button
       className="sx"
@@ -317,7 +386,7 @@ const RecordingOverlay: React.FC = () => {
       <div className="sbase-l">
         <span className={`sdot ${captureReady ? "ready" : "arming"}`} />
       </div>
-      {waveform}
+      {indicator}
       <div className="sbase-r">
         {showTimer && <span className="stimer">{fmtTime(elapsed)}</span>}
         {showCancel && cancelBtn}
@@ -443,15 +512,18 @@ const RecordingOverlay: React.FC = () => {
     >
       {noticeProbe}
       <div
-        className={`scard compact ${working && isVisible ? "cworking" : ""} ${noticeClass}`}
+        className={`scard compact ${working && isVisible ? "cworking" : ""} ${
+          state === "idle" ? "cidle" : ""
+        } ${noticeClass}`}
         style={shownNotice ? { width: noticeWidth } : undefined}
         onClick={dismissNotice}
+        onMouseDown={onCardMouseDown}
       >
         {shownNotice
           ? noticeRow
           : working
             ? workingRow(workLabel, true)
-            : listeningRow(false, true)}
+            : listeningRow(false, state !== "idle")}
       </div>
     </div>
   );

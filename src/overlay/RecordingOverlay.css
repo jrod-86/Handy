@@ -457,3 +457,91 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Fork: draggable box and extra indicator styles (all in the theme colour). */
+.scard.compact {
+  cursor: grab;
+}
+.scard.compact.cidle {
+  opacity: 0.85;
+}
+.scard.compact.cidle .sanim,
+.scard.compact.cidle .swave {
+  opacity: 0.45;
+}
+.sanim {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+  min-width: 60px;
+  transition: opacity 200ms ease;
+}
+.sanim.arming {
+  opacity: 0.5;
+}
+.swaveline path {
+  fill: none;
+  stroke: var(--s-accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: d 90ms linear;
+}
+.spulse i {
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--s-accent);
+  box-shadow: 0 0 10px var(--s-accent);
+  transition: transform 90ms linear;
+}
+.sripple {
+  position: relative;
+}
+.sripple i {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--s-accent);
+  opacity: 0;
+  animation: sripple 1.8s ease-out infinite;
+}
+.sripple i:nth-child(2) {
+  animation-delay: 0.6s;
+}
+.sripple i:nth-child(3) {
+  animation: none;
+  opacity: 1;
+  width: 10px;
+  height: 10px;
+  border: none;
+  background: var(--s-accent);
+  transition: transform 90ms linear;
+}
+.sripple.arming i:not(:nth-child(3)) {
+  animation-play-state: paused;
+}
+@keyframes sripple {
+  from {
+    transform: scale(0.4);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+.sglow i {
+  display: block;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--s-accent);
+  box-shadow: 0 0 8px var(--s-accent);
+  transition:
+    width 90ms linear,
+    opacity 90ms linear;
+}

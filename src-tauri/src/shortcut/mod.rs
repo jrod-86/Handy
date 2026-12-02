@@ -665,6 +665,63 @@ pub fn change_accent_color_setting(app: AppHandle, color: Option<String>) -> Res
     Ok(())
 }
 
+/// Fork: dictation box indicator style.
+#[tauri::command]
+#[specta::specta]
+pub fn change_overlay_animation_setting(app: AppHandle, animation: String) -> Result<(), String> {
+    const STYLES: [&str; 5] = ["bars", "wave", "pulse", "ripple", "glow"];
+    if !STYLES.contains(&animation.as_str()) {
+        return Err(format!("Unknown animation '{animation}'"));
+    }
+    let mut settings = settings::get_settings(&app);
+    settings.overlay_animation = animation.clone();
+    settings::write_settings(&app, settings);
+    let _ = app.emit("overlay-animation-changed", animation);
+    Ok(())
+}
+
+/// Fork: seconds the dictation box lingers after use (5 to 60).
+#[tauri::command]
+#[specta::specta]
+pub fn change_overlay_linger_setting(app: AppHandle, seconds: u32) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.overlay_linger_secs = seconds.clamp(5, 60);
+    settings::write_settings(&app, settings);
+    crate::overlay::overlay_interacted(&app);
+    Ok(())
+}
+
+/// Fork: keep the dictation box on screen instead of auto-hiding it.
+#[tauri::command]
+#[specta::specta]
+pub fn change_overlay_keep_visible_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.overlay_keep_visible = enabled;
+    settings::write_settings(&app, settings);
+    crate::overlay::overlay_interacted(&app);
+    Ok(())
+}
+
+/// Fork: forget the dragged position and go back to Top/Bottom placement.
+#[tauri::command]
+#[specta::specta]
+pub fn reset_overlay_position(app: AppHandle) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.overlay_custom_position = None;
+    settings::write_settings(&app, settings);
+    crate::overlay::update_overlay_position(&app);
+    Ok(())
+}
+
+/// Fork: the dictation box was pressed; let the user drag it. The box
+/// never takes focus (it is a no-activate window), so typing continues
+/// in the app underneath.
+#[tauri::command]
+#[specta::specta]
+pub fn start_overlay_drag(app: AppHandle) -> Result<(), String> {
+    crate::overlay::start_drag(&app)
+}
+
 #[tauri::command]
 #[specta::specta]
 pub fn change_theme_setting(app: AppHandle, theme: String) -> Result<(), String> {
@@ -791,6 +848,10 @@ pub fn change_overlay_style_setting(app: AppHandle, style: String) -> Result<(),
         }
     };
     settings.overlay_style = parsed;
+    if parsed == OverlayStyle::None {
+        // Fork: "None" hides a lingering box at once, and keeps it hidden.
+        crate::overlay::hide_recording_overlay_now(&app);
+    }
     settings::write_settings(&app, settings);
 
     // Keep the cached overlay-enabled flag in sync so emit_levels stops (or

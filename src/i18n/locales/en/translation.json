@@ -978,6 +978,35 @@
     "title": "Application Language",
     "description": "Change the language of the Handy interface"
   },
+  "dictationBox": {
+    "groupTitle": "Appearance",
+    "animation": {
+      "title": "Dictation Box Animation",
+      "description": "How the box shows that it's listening",
+      "options": {
+        "bars": "Bars",
+        "wave": "Wave line",
+        "pulse": "Pulsing dot",
+        "ripple": "Ripple rings",
+        "glow": "Glow line"
+      }
+    },
+    "linger": {
+      "title": "Stay Visible After Use",
+      "description": "Seconds the dictation box stays on screen after you stop, before it hides. Dragging it or dictating again restarts the count"
+    },
+    "keepVisible": {
+      "title": "Keep Dictation Box Visible",
+      "description": "Never hide the dictation box once it has appeared"
+    },
+    "position": {
+      "title": "Dictation Box Position",
+      "description": "Drag the box anywhere to move it; it remembers the spot. Reset puts it back in its usual place",
+      "reset": "Reset position",
+      "custom": "Custom",
+      "default": "Default"
+    }
+  },
   "accentColor": {
     "title": "Theme Colour",
     "description": "The colour used across the app and the dictation box",

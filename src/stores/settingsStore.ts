@@ -173,6 +173,12 @@ const settingUpdaters: {
   log_level: (value) => commands.setLogLevel(value as any),
   app_language: (value) => commands.changeAppLanguageSetting(value as string),
   theme: (value) => commands.changeThemeSetting(value as string),
+  overlay_animation: (value) =>
+    commands.changeOverlayAnimationSetting(value as string),
+  overlay_linger_secs: (value) =>
+    commands.changeOverlayLingerSetting(value as number),
+  overlay_keep_visible: (value) =>
+    commands.changeOverlayKeepVisibleSetting(value as boolean),
   accent_color: (value) =>
     commands.changeAccentColorSetting((value as string | null) ?? null),
   experimental_enabled: (value) =>

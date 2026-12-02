@@ -366,9 +366,51 @@ fn place_windows_overlay(
 ) -> Result<(), String> {
     use windows::Win32::UI::WindowsAndMessaging::{SetWindowPos, SWP_NOACTIVATE, SWP_NOZORDER};
 
+    // A placement is never a user drag.
+    DRAG_ACTIVE.store(false, Ordering::SeqCst);
+    let text_scale = windows_text_scale_factor();
+
+    // Fork: the user's dragged spot, if it is still on a connected monitor.
+    if let Some((cx, cy)) = settings::get_settings(app_handle).overlay_custom_position {
+        let monitors = app_handle.available_monitors().unwrap_or_default();
+        let rects: Vec<(i32, i32, i32, i32)> = monitors
+            .iter()
+            .map(|m| {
+                (
+                    m.position().x,
+                    m.position().y,
+                    m.size().width as i32,
+                    m.size().height as i32,
+                )
+            })
+            .collect();
+        if let Some(i) = monitor_index_containing(&rects, cx, cy) {
+            let scale = monitors[i].scale_factor() * text_scale;
+            let width = (logical_width * scale).round().max(1.0) as i32;
+            let height = (logical_height * scale).round().max(1.0) as i32;
+            let (x, y) = clamp_into(rects[i], cx, cy, width, height);
+            let hwnd = overlay_window
+                .hwnd()
+                .map_err(|error| format!("failed to get overlay window handle: {error}"))?;
+            remember_placed(x, y);
+            unsafe {
+                SetWindowPos(
+                    hwnd,
+                    None,
+                    x,
+                    y,
+                    width,
+                    height,
+                    SWP_NOACTIVATE | SWP_NOZORDER,
+                )
+                .map_err(|error| format!("failed to set overlay bounds: {error}"))?;
+            }
+            return Ok(());
+        }
+    }
+
     let monitor = get_monitor_with_cursor(app_handle)
         .ok_or_else(|| "failed to determine the monitor containing the cursor".to_string())?;
-    let text_scale = windows_text_scale_factor();
     let (x, y, width, height) = windows_overlay_bounds(
         *monitor.position(),
         *monitor.size(),
@@ -381,6 +423,7 @@ fn place_windows_overlay(
     let hwnd = overlay_window
         .hwnd()
         .map_err(|error| format!("failed to get overlay window handle: {error}"))?;
+    remember_placed(x, y);
 
     unsafe {
         SetWindowPos(
@@ -777,10 +820,145 @@ static OVERLAY_SESSION_SHOWING: AtomicBool = AtomicBool::new(false);
 /// can't say: a model that doesn't stream gets the compact pill under Live too.
 static OVERLAY_SESSION_LIVE: AtomicBool = AtomicBool::new(false);
 
-/// Hides the recording overlay window with fade-out animation
+/// Ends the overlay's session. Fork: instead of hiding at once, the box
+/// lingers in an idle state for `overlay_linger_secs` (or for good with
+/// `overlay_keep_visible`), so it can be seen and dragged. With the
+/// overlay style "None" it hides at once.
 pub fn hide_recording_overlay(app_handle: &AppHandle) {
     OVERLAY_SESSION_SHOWING.store(false, Ordering::SeqCst);
     OVERLAY_SESSION_LIVE.store(false, Ordering::SeqCst);
+    let settings = settings::get_settings(app_handle);
+    let visible = app_handle
+        .get_webview_window("recording_overlay")
+        .and_then(|w| w.is_visible().ok())
+        .unwrap_or(false);
+    if settings.overlay_style != OverlayStyle::None && visible {
+        let _ = app_handle.emit_to("recording_overlay", "overlay-idle", ());
+        schedule_linger_hide(app_handle, &settings);
+        return;
+    }
+    hide_recording_overlay_now(app_handle);
+}
+
+/// Bumped whenever the idle timer restarts; a pending hide only fires if
+/// nothing restarted it since.
+static LINGER_GENERATION: AtomicU64 = AtomicU64::new(0);
+
+fn schedule_linger_hide(app_handle: &AppHandle, settings: &settings::AppSettings) {
+    let generation = LINGER_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
+    if settings.overlay_keep_visible {
+        return;
+    }
+    let shown = OVERLAY_SHOW_GENERATION.load(Ordering::SeqCst);
+    let secs = settings.overlay_linger_secs.clamp(1, 600) as u64;
+    let handle = app_handle.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(secs));
+        if LINGER_GENERATION.load(Ordering::SeqCst) == generation
+            && OVERLAY_SHOW_GENERATION.load(Ordering::SeqCst) == shown
+            && !OVERLAY_SESSION_SHOWING.load(Ordering::SeqCst)
+        {
+            hide_recording_overlay_now(&handle);
+        }
+    });
+}
+
+/// The user touched the idle box (dragged it) or changed its timing:
+/// restart the idle timer.
+pub fn overlay_interacted(app_handle: &AppHandle) {
+    if OVERLAY_SESSION_SHOWING.load(Ordering::SeqCst) {
+        return; // a session is on; its end starts the timer
+    }
+    let visible = app_handle
+        .get_webview_window("recording_overlay")
+        .and_then(|w| w.is_visible().ok())
+        .unwrap_or(false);
+    if visible {
+        schedule_linger_hide(app_handle, &settings::get_settings(app_handle));
+    }
+}
+
+/* Fork: dragging ------------------------------------------------------ */
+
+/// Set while the user drags the box; cleared by any programmatic placement.
+static DRAG_ACTIVE: AtomicBool = AtomicBool::new(false);
+/// Where Handy last put the box (packed x, y), to tell its own moves apart.
+static LAST_PLACED: AtomicU64 = AtomicU64::new(u64::MAX);
+static MOVE_GENERATION: AtomicU64 = AtomicU64::new(0);
+
+fn pack(x: i32, y: i32) -> u64 {
+    ((x as u32 as u64) << 32) | (y as u32 as u64)
+}
+
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+fn remember_placed(x: i32, y: i32) {
+    LAST_PLACED.store(pack(x, y), Ordering::SeqCst);
+}
+
+/// Index of the monitor rect `(x, y, w, h)` containing the point.
+pub(crate) fn monitor_index_containing(
+    rects: &[(i32, i32, i32, i32)],
+    px: i32,
+    py: i32,
+) -> Option<usize> {
+    rects
+        .iter()
+        .position(|&(x, y, w, h)| px >= x && py >= y && px < x + w && py < y + h)
+}
+
+/// Moves a `w`x`h` box at (`px`, `py`) so it lies inside `rect`.
+pub(crate) fn clamp_into(
+    rect: (i32, i32, i32, i32),
+    px: i32,
+    py: i32,
+    w: i32,
+    h: i32,
+) -> (i32, i32) {
+    let (x, y, rw, rh) = rect;
+    (
+        px.clamp(x, (x + rw - w).max(x)),
+        py.clamp(y, (y + rh - h).max(y)),
+    )
+}
+
+/// Starts a native drag of the box. The window is no-activate, so the
+/// app being typed into keeps focus throughout.
+pub fn start_drag(app_handle: &AppHandle) -> Result<(), String> {
+    let window = app_handle
+        .get_webview_window("recording_overlay")
+        .ok_or("no overlay window")?;
+    DRAG_ACTIVE.store(true, Ordering::SeqCst);
+    overlay_interacted(app_handle);
+    window.start_dragging().map_err(|e| e.to_string())
+}
+
+/// The box moved. If the user dragged it there, save the spot (once the
+/// moves settle) and restart the idle timer.
+pub fn on_overlay_moved(app_handle: &AppHandle, x: i32, y: i32) {
+    if !DRAG_ACTIVE.load(Ordering::SeqCst) || LAST_PLACED.load(Ordering::SeqCst) == pack(x, y) {
+        return;
+    }
+    let generation = MOVE_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
+    let handle = app_handle.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        if MOVE_GENERATION.load(Ordering::SeqCst) != generation {
+            return;
+        }
+        let mut settings = settings::get_settings(&handle);
+        settings.overlay_custom_position = Some((x, y));
+        settings::write_settings(&handle, settings);
+        LAST_PLACED.store(pack(x, y), Ordering::SeqCst);
+        debug!("Dictation box moved to ({x}, {y})");
+        overlay_interacted(&handle);
+    });
+}
+
+/// Hides the recording overlay window now, with its fade-out animation.
+pub fn hide_recording_overlay_now(app_handle: &AppHandle) {
+    OVERLAY_SESSION_SHOWING.store(false, Ordering::SeqCst);
+    OVERLAY_SESSION_LIVE.store(false, Ordering::SeqCst);
+    LINGER_GENERATION.fetch_add(1, Ordering::SeqCst);
     // Always hide the overlay regardless of settings - if setting was changed while recording,
     // we still want to hide it properly
     if let Some(overlay_window) = app_handle.get_webview_window("recording_overlay") {
@@ -863,6 +1041,34 @@ pub fn emit_levels(app_handle: &AppHandle, levels: &[f32]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Two side-by-side 1080p monitors, the second one to the right.
+    const SCREENS: [(i32, i32, i32, i32); 2] = [(0, 0, 1920, 1080), (1920, 0, 1920, 1080)];
+
+    #[test]
+    fn a_dragged_spot_is_found_on_its_monitor() {
+        assert_eq!(monitor_index_containing(&SCREENS, 100, 100), Some(0));
+        assert_eq!(monitor_index_containing(&SCREENS, 2500, 900), Some(1));
+        // A monitor that was unplugged: fall back to the normal placement.
+        assert_eq!(monitor_index_containing(&SCREENS, 4000, 100), None);
+        assert_eq!(monitor_index_containing(&SCREENS, -10, 100), None);
+    }
+
+    #[test]
+    fn a_dragged_box_is_kept_fully_on_screen() {
+        // Dropped hanging off the right edge of the second monitor.
+        assert_eq!(clamp_into(SCREENS[1], 3800, 500, 200, 50), (3640, 500));
+        // Dropped hanging off the bottom of the first.
+        assert_eq!(clamp_into(SCREENS[0], 10, 1070, 200, 50), (10, 1030));
+        // Already inside: unchanged.
+        assert_eq!(clamp_into(SCREENS[0], 300, 300, 200, 50), (300, 300));
+    }
+
+    #[test]
+    fn packed_positions_round_trip_negative_coordinates() {
+        assert_ne!(pack(-1920, 0), pack(1920, 0));
+        assert_eq!(pack(-5, -7), pack(-5, -7));
+    }
 
     #[test]
     fn a_notice_keeps_the_size_of_its_session() {
