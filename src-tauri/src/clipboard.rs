@@ -905,11 +905,8 @@ pub fn paste(text: String, app_handle: AppHandle) -> Result<PasteOutcome, String
 
     // Fork: the words were typed live; only correct the tail.
     if crate::live_typing::is_active() {
-        let final_text = if settings.append_trailing_space {
-            format!("{} ", text)
-        } else {
-            text.clone()
-        };
+        // Each take ends as a sentence plus one space, so takes don't run together.
+        let final_text = crate::live_typing::finish_take(&text);
         if let Some(result) = crate::live_typing::finish(&final_text) {
             return result.map(|()| PasteOutcome::Pasted);
         }

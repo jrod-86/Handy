@@ -119,6 +119,30 @@ pub fn streaming_target<'a>(typed: &str, settled: &'a str) -> Option<&'a str> {
     Some(settled)
 }
 
+/// The text a finished take leaves in the document. Each take is typed
+/// where the cursor is, right after the previous one, and Parakeet often
+/// ends a take without punctuation, so takes ran together ("againSomething").
+/// A take therefore ends as a sentence ("." unless it already ends in
+/// . ! ? or …; a trailing , or ; becomes ".") followed by one space, so the
+/// next take starts cleanly. Empty stays empty.
+pub fn finish_take(text: &str) -> String {
+    let text = text.trim_end();
+    if text.is_empty() {
+        return String::new();
+    }
+    let mut out = text.to_string();
+    match out.chars().last() {
+        Some('.' | '!' | '?' | '…' | '"' | '\'' | ')' | ']') => {}
+        Some(',' | ';' | ':') => {
+            out.pop();
+            out.push('.');
+        }
+        _ => out.push('.'),
+    }
+    out.push(' ');
+    out
+}
+
 /* ── keyboard ─────────────────────────────────────────────────────────── */
 
 #[cfg(windows)]
@@ -374,6 +398,38 @@ mod tests {
     fn a_word_split_across_committed_and_tentative_waits() {
         let mut s = StableText::default();
         assert_eq!(s.push("good hel", "lo there"), "good");
+    }
+
+    /// Jarrod's takes from 2 Dec 2026: two in a row ran together with no
+    /// full stop or space ("Okay, so testing againSomething I noticed").
+    #[test]
+    fn consecutive_takes_become_separate_sentences() {
+        let first = finish_take("Okay, so testing again");
+        let second = finish_take(
+            "Something I noticed is sometimes it's not putting a full stop at the end of your sentence",
+        );
+        assert_eq!(
+            format!("{first}{second}"),
+            "Okay, so testing again. Something I noticed is sometimes it's not \
+             putting a full stop at the end of your sentence. "
+        );
+    }
+
+    #[test]
+    fn finish_take_keeps_existing_punctuation() {
+        assert_eq!(finish_take("Seems to be working."), "Seems to be working. ");
+        assert_eq!(finish_take("Is it on?"), "Is it on? ");
+        assert_eq!(finish_take("Wow!  "), "Wow! ");
+        assert_eq!(finish_take("then the shop,"), "then the shop. ");
+        assert_eq!(finish_take("   "), "");
+    }
+
+    #[test]
+    fn final_correction_only_adds_the_ending() {
+        // Typed live: "Seems to be working"; final adds ". " only.
+        let e = edit_between("Seems to be working", &finish_take("Seems to be working"));
+        assert_eq!(e.backspaces, 0);
+        assert_eq!(e.insert, ". ");
     }
 
     #[test]
