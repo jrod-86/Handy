@@ -411,6 +411,14 @@ async changeNoiseRobustVadSetting(enabled: boolean) : Promise<Result<null, strin
     else return { status: "error", error: e  as any };
 }
 },
+async changeLiveTypingSetting(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_live_typing_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async changeLongFormChunkingSetting(enabled: boolean) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("change_long_form_chunking_setting", { enabled }) };
@@ -1168,6 +1176,12 @@ transcribe_gpu_device?: string | null; extra_recording_buffer_ms?: number; vad_e
  * often taken for speech.
  */
 noise_robust_vad?: boolean; 
+/**
+ * Fork: with a streaming model, type settled words into the focused
+ * app as you speak instead of showing them in the overlay and
+ * pasting at the end.
+ */
+live_typing?: boolean; 
 /**
  * Experimental detector implementation. Silero remains the stable default.
  */

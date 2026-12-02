@@ -21,7 +21,7 @@ static PASTE_LOCK: Mutex<()> = Mutex::new(());
 
 /// Runs `f` with the shared Enigo on the main thread (macOS TIS APIs require it)
 /// and waits for the result. Runs inline if already on the main thread, so no deadlock.
-fn with_enigo<T: Send + 'static>(
+pub(crate) fn with_enigo<T: Send + 'static>(
     app_handle: &AppHandle,
     f: impl FnOnce(&mut Enigo) -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
@@ -887,7 +887,7 @@ pub enum PasteOutcome {
 }
 
 /// Whether `paste_method` works by sending keystrokes to the focused window.
-fn sends_keys(paste_method: PasteMethod) -> bool {
+pub(crate) fn sends_keys(paste_method: PasteMethod) -> bool {
     match paste_method {
         PasteMethod::Direct
         | PasteMethod::CtrlV
@@ -902,6 +902,18 @@ fn sends_keys(paste_method: PasteMethod) -> bool {
 pub fn paste(text: String, app_handle: AppHandle) -> Result<PasteOutcome, String> {
     let _paste = PASTE_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
     let settings = get_settings(&app_handle);
+
+    // Fork: the words were typed live; only correct the tail.
+    if crate::live_typing::is_active() {
+        let final_text = if settings.append_trailing_space {
+            format!("{} ", text)
+        } else {
+            text.clone()
+        };
+        if let Some(result) = crate::live_typing::finish(&final_text) {
+            return result.map(|()| PasteOutcome::Pasted);
+        }
+    }
 
     // Windows drops the keystrokes Handy sends to an elevated window and may
     // not say so, so ask before pasting instead of trusting the result. The

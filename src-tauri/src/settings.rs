@@ -558,6 +558,11 @@ pub struct AppSettings {
     /// often taken for speech.
     #[serde(default = "default_noise_robust_vad")]
     pub noise_robust_vad: bool,
+    /// Fork: with a streaming model, type settled words into the focused
+    /// app as you speak instead of showing them in the overlay and
+    /// pasting at the end.
+    #[serde(default = "default_live_typing")]
+    pub live_typing: bool,
     /// Experimental detector implementation. Silero remains the stable default.
     #[serde(default)]
     pub vad_backend: VadBackend,
@@ -645,6 +650,10 @@ fn default_vad_enabled() -> bool {
 }
 
 fn default_noise_robust_vad() -> bool {
+    true
+}
+
+fn default_live_typing() -> bool {
     true
 }
 
@@ -1081,6 +1090,7 @@ pub fn get_default_settings() -> AppSettings {
         extra_recording_buffer_ms: 0,
         vad_enabled: default_vad_enabled(),
         noise_robust_vad: default_noise_robust_vad(),
+        live_typing: default_live_typing(),
         vad_backend: VadBackend::default(),
         long_form_chunking: default_long_form_chunking(),
         language_detection: LanguageDetectionMode::default(),
@@ -1101,6 +1111,15 @@ pub const LANGUAGE_DETECTION_WINDOW_SECS: std::ops::RangeInclusive<u32> = 2..=30
 
 impl AppSettings {
     /// Samples (16 kHz) of speech the language detector hears.
+    /// The overlay to show. Fork: live typing puts the words in the app,
+    /// so the live text panel is replaced by the compact pill.
+    pub fn effective_overlay_style(&self) -> OverlayStyle {
+        match self.overlay_style {
+            OverlayStyle::Live if self.live_typing => OverlayStyle::Minimal,
+            style => style,
+        }
+    }
+
     pub fn language_detection_window_samples(&self) -> usize {
         let (min, max) = LANGUAGE_DETECTION_WINDOW_SECS.into_inner();
         self.language_detection_window_secs.clamp(min, max) as usize * 16_000

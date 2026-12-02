@@ -162,6 +162,24 @@ impl<'a> StreamSession<'a> {
     ) -> Option<Self> {
         let output_language = setup.output_language(settings, None);
 
+        // Fork: type settled words into the focused app as they arrive.
+        let live_typing =
+            settings.live_typing && crate::clipboard::sends_keys(settings.paste_method);
+        if live_typing {
+            let settings = settings.clone();
+            let prompted = setup.custom_words_prompted();
+            let language = output_language.clone();
+            let languages = setup.languages.clone();
+            crate::live_typing::start(
+                &tm.app_handle,
+                Box::new(move |raw| {
+                    super::post_process_transcription_text(
+                        raw, &settings, prompted, &language, &languages,
+                    )
+                }),
+            );
+        }
+
         // Feed results arrive on the engine's thread; this callback only
         // converts and emits preview text.
         let perf = Arc::new(Mutex::new(StreamPerf::new()));
@@ -175,6 +193,9 @@ impl<'a> StreamSession<'a> {
                 perf.record_update(&progress.update);
                 if let Some(text) = progress.text {
                     perf.record_emit();
+                    if live_typing {
+                        crate::live_typing::partial(&text.committed, &text.tentative);
+                    }
                     let (committed, tentative) =
                         preview_script.convert(&text.committed, &text.tentative);
                     emit_stream_text(&app_handle, &committed, &tentative);

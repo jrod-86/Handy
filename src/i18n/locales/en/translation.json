@@ -594,6 +594,10 @@
         "title": "Voice Activity Detection",
         "description": "Filter silence from recordings. Streaming-capable models use a longer VAD tail; disabling VAD records raw audio."
       },
+      "liveTyping": {
+        "title": "Type Live Into App",
+        "description": "With a streaming model, words are typed into the app you're in as you speak, instead of appearing in the overlay and being pasted at the end. The end of the text is corrected once you stop."
+      },
       "noiseRobustVad": {
         "title": "Noise-Robust Speech Detection",
         "description": "Stricter speech detection for noisy places (tuned in Oboard): background noise is less often kept as speech. Turn off if the start of quiet speech gets cut."
