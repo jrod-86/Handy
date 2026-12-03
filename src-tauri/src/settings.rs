@@ -5,7 +5,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use specta::Type;
 use std::collections::HashMap;
 use std::fmt;
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 use tauri_plugin_store::StoreExt;
 
 pub const APPLE_INTELLIGENCE_PROVIDER_ID: &str = "apple_intelligence";
@@ -1225,6 +1225,27 @@ pub fn get_settings(app: &AppHandle) -> AppSettings {
         }
 
         settings
+    } else if settings_file_has_content(app) {
+        // Fork: the file holds the user's settings but the store came up
+        // empty. The store plugin ignores load errors, so a file that was
+        // briefly unreadable (e.g. while Windows is still signing in) left
+        // it empty, and writing defaults here would have replaced the
+        // user's settings for good. Read it again for a while instead.
+        for attempt in 1..=SETTINGS_RELOAD_ATTEMPTS {
+            match store.reload_ignore_defaults() {
+                Ok(()) if store.get("settings").is_some() => {
+                    warn!("Settings file was unreadable at first; loaded it on attempt {attempt}");
+                    return get_settings(app);
+                }
+                Ok(()) => break, // readable, but has no settings
+                Err(e) => {
+                    debug!("Settings file not readable yet ({e}), attempt {attempt}");
+                    std::thread::sleep(SETTINGS_RELOAD_DELAY);
+                }
+            }
+        }
+        warn!("Settings file exists but could not be read; using defaults for now without overwriting it");
+        return get_default_settings();
     } else {
         let default_settings = get_default_settings();
         store.set("settings", serde_json::to_value(&default_settings).unwrap());
@@ -1552,7 +1573,42 @@ pub fn write_settings(app: &AppHandle, settings: AppSettings) {
         .store(crate::portable::store_path(SETTINGS_STORE_PATH))
         .expect("Failed to initialize store");
 
+    // Fork: never write over a settings file the store failed to load;
+    // that would replace every saved setting with defaults plus this one.
+    if store.get("settings").is_none() && settings_file_has_content(app) {
+        let _ = store.reload_ignore_defaults();
+        if store.get("settings").is_none() {
+            warn!("Not saving settings: the settings file exists but can't be read");
+            return;
+        }
+    }
+
     store.set("settings", serde_json::to_value(&settings).unwrap());
+    // Fork: write through to disk now instead of after the auto-save
+    // debounce, so a change made just before shutdown is never lost.
+    if let Err(e) = store.save() {
+        warn!("Failed to save settings to disk: {e}");
+    }
+}
+
+/// Fork: how often, and how far apart, an unreadable settings file is retried.
+const SETTINGS_RELOAD_ATTEMPTS: u32 = 20;
+const SETTINGS_RELOAD_DELAY: std::time::Duration = std::time::Duration::from_millis(500);
+
+/// Fork: where the settings file lives on disk.
+fn settings_file_path(app: &AppHandle) -> Option<std::path::PathBuf> {
+    let path = crate::portable::store_path(SETTINGS_STORE_PATH);
+    if path.is_absolute() {
+        return Some(path);
+    }
+    app.path().app_data_dir().ok().map(|dir| dir.join(path))
+}
+
+/// Fork: whether a settings file with something in it exists on disk.
+fn settings_file_has_content(app: &AppHandle) -> bool {
+    settings_file_path(app)
+        .and_then(|p| std::fs::metadata(p).ok())
+        .is_some_and(|m| m.len() > 2)
 }
 
 pub fn get_bindings(app: &AppHandle) -> HashMap<String, ShortcutBinding> {
@@ -1582,6 +1638,66 @@ pub fn get_recording_retention_period(app: &AppHandle) -> RecordingRetentionPeri
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Jarrod's settings as saved on 2 Dec 2026, minus every field the fork
+    /// added later: an older file must load with his values intact and the
+    /// new fields at their defaults.
+    fn older_file_with_user_values() -> serde_json::Value {
+        let mut v = serde_json::to_value(get_default_settings()).unwrap();
+        let map = v.as_object_mut().unwrap();
+        for fork_field in [
+            "noise_robust_vad",
+            "live_typing",
+            "reduce_background_noise",
+            "accent_color",
+            "overlay_animation",
+            "overlay_custom_position",
+            "overlay_linger_secs",
+            "overlay_keep_visible",
+        ] {
+            map.remove(fork_field);
+        }
+        map.insert("audio_feedback".into(), serde_json::json!(true));
+        map.insert("transcribe_accelerator".into(), serde_json::json!("cpu"));
+        map["bindings"]["transcribe"]["current_binding"] = serde_json::json!("ctrl_right");
+        v
+    }
+
+    #[test]
+    fn an_older_settings_file_keeps_the_users_values() {
+        let s: AppSettings = serde_json::from_value(older_file_with_user_values()).unwrap();
+        assert!(s.audio_feedback);
+        assert_eq!(s.transcribe_accelerator, TranscribeAcceleratorSetting::Cpu);
+        assert_eq!(s.bindings["transcribe"].current_binding, "ctrl_right");
+        // New fork fields fall back to their defaults.
+        assert!(s.noise_robust_vad && s.live_typing && !s.reduce_background_noise);
+        assert_eq!(s.overlay_linger_secs, 15);
+        assert_eq!(s.overlay_custom_position, None);
+    }
+
+    #[test]
+    fn one_bad_field_does_not_reset_the_others() {
+        let mut v = older_file_with_user_values();
+        v["overlay_animation"] = serde_json::json!(42); // wrong type
+        let s = salvage_settings(&v);
+        assert!(s.audio_feedback);
+        assert_eq!(s.bindings["transcribe"].current_binding, "ctrl_right");
+        assert_eq!(s.overlay_animation, "bars");
+    }
+
+    #[test]
+    fn every_setting_round_trips() {
+        let mut s = get_default_settings();
+        s.audio_feedback = true;
+        s.accent_color = Some("#22d3ee".into());
+        s.overlay_custom_position = Some((130, 2060));
+        s.overlay_keep_visible = true;
+        s.overlay_linger_secs = 40;
+        s.reduce_background_noise = true;
+        let json = serde_json::to_value(&s).unwrap();
+        let back: AppSettings = serde_json::from_value(json.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&back).unwrap(), json);
+    }
 
     #[test]
     fn stored_binding_returns_the_requested_binding() {
