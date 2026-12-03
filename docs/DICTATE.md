@@ -1,6 +1,6 @@
 # Dictate — master index
 
-Last updated: 2 December 2026
+Last updated: 3 December 2026
 
 ## 1. What Dictate is
 
@@ -118,3 +118,7 @@ Oboard / Open Keyboard: `C:\AI\tools\open-keyboard\open-keyboard`, GitHub `jrod-
 - Switched transcription to CPU after comparing timings; Hardware Acceleration moved to Advanced › Transcription; Reduce Background Noise toggle added (off).
 - Removed the duplicate "Handy" desktop shortcut.
 - Pushed everything to GitHub; fork `main` = Dictate; README describes the fork.
+
+## Changelog — 3 December 2026
+
+- **Settings appeared to reset after a PC restart** (hotkey, audio feedback, box position). The saved file was fine. Dictate starts at sign-in (Run key "Handy"), and at that moment Windows briefly refused to let it read its files; the settings library silently ignores a failed read, so the app ran on defaults. Fixed: an unreadable settings file is retried for up to 10 s, is never overwritten with defaults, and every change is written to disk immediately. Tested by locking the file during startup: it loaded on the 8th retry with all settings intact and the file unchanged. Added tests for older/partial settings files and a full round-trip.
