@@ -157,11 +157,9 @@ impl HandyKeysState {
                         .entry(binding_id.clone())
                         .or_insert_with(|| (hotkey_string.clone(), Default::default()));
                     let out = if is_pressed {
-                        let injected = super::modifier_gate::last_modifier_injected();
-                        if injected {
-                            debug!("modifier gate: ignoring injected press of {hotkey_string}");
-                        }
-                        gate.press(now, others, injected)
+                        // Injected presses are allowed: this PC's Right Ctrl arrives marked
+                        // as injected (keyboard software), so filtering them broke the hotkey.
+                        gate.press(now, others, false)
                     } else {
                         gate.release(now, others)
                     };
