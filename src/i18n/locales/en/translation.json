@@ -982,6 +982,16 @@
     "title": "Application Language",
     "description": "Change the language of the Handy interface"
   },
+  "autoStop": {
+    "toggle": {
+      "title": "Auto-Stop After Silence",
+      "description": "Turn dictation off by itself when you haven't spoken for a while. Background noise doesn't count as speech. Doesn't apply while you hold the hotkey."
+    },
+    "seconds": {
+      "title": "Silence Before Auto-Stop",
+      "description": "Seconds without speech before dictation turns off"
+    }
+  },
   "dictationBox": {
     "groupTitle": "Appearance",
     "animation": {

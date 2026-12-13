@@ -579,6 +579,11 @@ pub struct AppSettings {
     /// pasting at the end.
     #[serde(default = "default_live_typing")]
     pub live_typing: bool,
+    /// Fork: stop dictation by itself after this long without speech.
+    #[serde(default = "default_auto_stop_enabled")]
+    pub auto_stop_enabled: bool,
+    #[serde(default = "default_auto_stop_silence_secs")]
+    pub auto_stop_silence_secs: u32,
     /// Fork (Oboard): run GTCRN on a finished recording and transcribe a
     /// 60/40 blend of the cleaned and original audio.
     #[serde(default)]
@@ -675,6 +680,14 @@ fn default_noise_robust_vad() -> bool {
 
 fn default_live_typing() -> bool {
     true
+}
+
+fn default_auto_stop_enabled() -> bool {
+    true
+}
+
+fn default_auto_stop_silence_secs() -> u32 {
+    20
 }
 
 fn default_overlay_animation() -> String {
@@ -1124,6 +1137,8 @@ pub fn get_default_settings() -> AppSettings {
         vad_enabled: default_vad_enabled(),
         noise_robust_vad: default_noise_robust_vad(),
         live_typing: default_live_typing(),
+        auto_stop_enabled: default_auto_stop_enabled(),
+        auto_stop_silence_secs: default_auto_stop_silence_secs(),
         reduce_background_noise: false,
         vad_backend: VadBackend::default(),
         long_form_chunking: default_long_form_chunking(),

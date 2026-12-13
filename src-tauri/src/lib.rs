@@ -3,6 +3,7 @@ mod actions;
 mod apple_intelligence;
 mod audio_feedback;
 pub mod audio_toolkit;
+mod auto_stop;
 mod autostart;
 mod catalog;
 mod chinese_script;
@@ -746,6 +747,8 @@ pub fn run(cli_args: CliArgs) {
             shortcut::change_vad_enabled_setting,
             shortcut::change_noise_robust_vad_setting,
             shortcut::change_live_typing_setting,
+            shortcut::change_auto_stop_enabled_setting,
+            shortcut::change_auto_stop_silence_setting,
             shortcut::change_reduce_background_noise_setting,
             shortcut::change_long_form_chunking_setting,
             shortcut::change_vad_backend_setting,

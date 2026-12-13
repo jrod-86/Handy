@@ -146,7 +146,7 @@ pub fn finish_take(text: &str) -> String {
 /* ── keyboard ─────────────────────────────────────────────────────────── */
 
 #[cfg(windows)]
-fn modifiers_held() -> bool {
+pub(crate) fn modifiers_held() -> bool {
     use windows::Win32::UI::Input::KeyboardAndMouse::{
         GetAsyncKeyState, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
     };
@@ -157,7 +157,7 @@ fn modifiers_held() -> bool {
 }
 
 #[cfg(not(windows))]
-fn modifiers_held() -> bool {
+pub(crate) fn modifiers_held() -> bool {
     false
 }
 

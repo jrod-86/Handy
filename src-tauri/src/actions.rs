@@ -622,6 +622,27 @@ impl ShortcutAction for TranscribeAction {
         let recording_start_time = Instant::now();
         match rm.try_start_recording(&binding_id, vad_policy) {
             Ok(readiness) => {
+                // Fork: stop by itself after a stretch with no speech.
+                {
+                    let session = RECORDING_SESSION.load(Ordering::SeqCst);
+                    let rm_watch = Arc::clone(&rm);
+                    let app_stop = app.clone();
+                    let binding_stop = binding_id.clone();
+                    crate::auto_stop::watch(
+                        app.clone(),
+                        move || {
+                            RECORDING_SESSION.load(Ordering::SeqCst) == session
+                                && rm_watch.is_recording()
+                        },
+                        move || {
+                            crate::signal_handle::send_transcription_input(
+                                &app_stop,
+                                &binding_stop,
+                                "auto-stop",
+                            )
+                        },
+                    );
+                }
                 debug!(
                     "Recording request accepted in {:?}; waiting for first microphone samples",
                     recording_start_time.elapsed()

@@ -164,6 +164,8 @@ impl CaptureSink {
     }
 
     fn emit(samples: &mut Vec<f32>, on_audio: &AudioFrameCallback, frame: &[f32]) {
+        // Fork: the VAD passed this frame on as speech (auto-stop timer).
+        crate::auto_stop::speech_heard();
         samples.extend_from_slice(frame);
         on_audio(frame);
     }

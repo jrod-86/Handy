@@ -18,6 +18,7 @@ import { isChinese } from "@/lib/utils/languageSuggestions";
 import { AccentColorSelector } from "../AccentColorSelector";
 import { ThemeSelector } from "../ThemeSelector";
 import { DictationBoxSettings } from "../DictationBoxSettings";
+import { AutoStopSettings } from "../AutoStopSettings";
 
 export const GeneralSettings: React.FC = () => {
   const { t } = useTranslation();
@@ -32,6 +33,7 @@ export const GeneralSettings: React.FC = () => {
       <SettingsGroup title={t("settings.general.title")}>
         <ShortcutInput shortcutId="transcribe" grouped={true} />
         <ShortcutActivationSetting descriptionMode="tooltip" grouped={true} />
+        <AutoStopSettings />
         {/* Cancel shortcut remains hidden on Linux because of dynamic shortcut instability. */}
         {!isLinux && <ShortcutInput shortcutId="cancel" grouped={true} />}
       </SettingsGroup>

@@ -467,6 +467,22 @@ async changeReduceBackgroundNoiseSetting(enabled: boolean) : Promise<Result<null
     else return { status: "error", error: e  as any };
 }
 },
+async changeAutoStopEnabledSetting(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_auto_stop_enabled_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changeAutoStopSilenceSetting(seconds: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_auto_stop_silence_setting", { seconds }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async changeLiveTypingSetting(enabled: boolean) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("change_live_typing_setting", { enabled }) };
@@ -1235,7 +1251,7 @@ noise_robust_vad?: boolean;
  * app as you speak instead of showing them in the overlay and
  * pasting at the end.
  */
-live_typing?: boolean; 
+live_typing?: boolean; auto_stop_enabled?: boolean; auto_stop_silence_secs?: number; 
 /**
  * Fork (Oboard): run GTCRN on a finished recording and transcribe a
  * 60/40 blend of the cleaned and original audio.

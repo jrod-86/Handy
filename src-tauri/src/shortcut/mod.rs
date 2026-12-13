@@ -1549,6 +1549,26 @@ pub fn change_reduce_background_noise_setting(app: AppHandle, enabled: bool) -> 
     Ok(())
 }
 
+/// Fork: turn auto-stop after silence on or off.
+#[tauri::command]
+#[specta::specta]
+pub fn change_auto_stop_enabled_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.auto_stop_enabled = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+/// Fork: seconds without speech before dictation stops (5 to 120).
+#[tauri::command]
+#[specta::specta]
+pub fn change_auto_stop_silence_setting(app: AppHandle, seconds: u32) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.auto_stop_silence_secs = seconds.clamp(5, 120);
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
 #[tauri::command]
 #[specta::specta]
 pub fn change_long_form_chunking_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
