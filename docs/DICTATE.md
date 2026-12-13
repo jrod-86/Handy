@@ -1,6 +1,6 @@
 # Dictate — master index
 
-Last updated: 3 December 2026
+Last updated: 13 December 2026
 
 ## 1. What Dictate is
 
@@ -122,3 +122,7 @@ Oboard / Open Keyboard: `C:\AI\tools\open-keyboard\open-keyboard`, GitHub `jrod-
 ## Changelog — 3 December 2026
 
 - **Settings appeared to reset after a PC restart** (hotkey, audio feedback, box position). The saved file was fine. Dictate starts at sign-in (Run key "Handy"), and at that moment Windows briefly refused to let it read its files; the settings library silently ignores a failed read, so the app ran on defaults. Fixed: an unreadable settings file is retried for up to 10 s, is never overwritten with defaults, and every change is written to disk immediately. Tested by locking the file during startup: it loaded on the 8th retry with all settings intact and the file unchanged. Added tests for older/partial settings files and a full round-trip.
+
+## Changelog — 13 December 2026
+
+- **Dictation seemed to switch itself back on.** The logs showed every start came from a Right Ctrl press. Cause: with a Ctrl-only hotkey, the app reacted as soon as Right Ctrl went down, so using Right Ctrl in a shortcut (Ctrl+C, Ctrl+Z, Ctrl+Backspace) or a Ctrl sent by another program toggled dictation. Fixed with a modifier gate (src-tauri/src/shortcut/modifier_gate.rs): only a clean tap toggles; holding still works as push-to-talk after 0.3 s; Ctrl used in a shortcut, injected Ctrl presses and a press within 0.6 s of the last release are ignored. 6 new tests. Note: the app log only keeps roughly the last 15 minutes.
