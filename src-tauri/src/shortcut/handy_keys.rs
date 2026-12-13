@@ -119,6 +119,22 @@ impl HandyKeysState {
         let mut binding_to_hotkey: HashMap<String, HotkeyId> = HashMap::new();
         let mut hotkey_to_binding: HashMap<HotkeyId, (String, String)> = HashMap::new(); // (binding_id, hotkey_string)
 
+        // Fork: modifier-only hotkeys go through a gate so a Ctrl used in
+        // a shortcut, an injected key or a bounce can't toggle dictation.
+        super::modifier_gate::start_watching();
+        let mut gates: HashMap<String, (String, super::modifier_gate::ModifierGate)> =
+            HashMap::new();
+        let dispatch = |app: &AppHandle,
+                        binding_id: &str,
+                        hotkey_string: &str,
+                        out: Vec<super::modifier_gate::GateEvent>| {
+            for ev in out {
+                let is_pressed = ev == super::modifier_gate::GateEvent::Press;
+                debug!("modifier gate: {binding_id} {ev:?}");
+                handle_shortcut_event(app, binding_id, hotkey_string, is_pressed);
+            }
+        };
+
         loop {
             // Check for hotkey events (non-blocking)
             while let Some(event) = manager.try_recv() {
@@ -128,8 +144,39 @@ impl HandyKeysState {
                         binding_id, hotkey_string, event.state
                     );
                     let is_pressed = event.state == HotkeyState::Pressed;
-                    handle_shortcut_event(&app, binding_id, hotkey_string, is_pressed);
+                    let modifier_only = hotkey_string
+                        .parse::<Hotkey>()
+                        .is_ok_and(|h| h.key.is_none());
+                    if !modifier_only {
+                        handle_shortcut_event(&app, binding_id, hotkey_string, is_pressed);
+                        continue;
+                    }
+                    let now = std::time::Instant::now();
+                    let others = super::modifier_gate::other_keys();
+                    let (_, gate) = gates
+                        .entry(binding_id.clone())
+                        .or_insert_with(|| (hotkey_string.clone(), Default::default()));
+                    let out = if is_pressed {
+                        let injected = super::modifier_gate::last_modifier_injected();
+                        if injected {
+                            debug!("modifier gate: ignoring injected press of {hotkey_string}");
+                        }
+                        gate.press(now, others, injected)
+                    } else {
+                        gate.release(now, others)
+                    };
+                    if out.is_empty() && !is_pressed {
+                        debug!("modifier gate: {binding_id} release ignored (shortcut, bounce or injected)");
+                    }
+                    dispatch(&app, binding_id, hotkey_string, out);
                 }
+            }
+            // Holds reach their threshold between events.
+            let now = std::time::Instant::now();
+            let others = super::modifier_gate::other_keys();
+            for (binding_id, (hotkey_string, gate)) in gates.iter_mut() {
+                let out = gate.tick(now, others);
+                dispatch(&app, binding_id, hotkey_string, out);
             }
 
             // Check for commands (non-blocking with timeout)
